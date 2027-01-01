@@ -1,47 +1,88 @@
 # AppPad on iPadOS 27, for ZEPETO in full screen
 
-Reviewed 1 January 2027 by reading source code. Nothing was run on a device.
+Reviewed 1 January 2027 by reading source code, public header dumps and search excerpts of Apple's pages. Nothing was
+run on a device.
 
-**Verdict:** AppPad cannot be installed as it is. A partial port to jinsb is plausible but unproven, and the half of
-AppPad that runs inside the app is the main blocker. Do not publish a port until it has been tested.
+**Verdict:** try the native iPadOS 27 resizing first. AppPad cannot be installed as it is. A partial port to jinsb,
+limited to SpringBoard, is plausible but unproven. No port is published here, and none will be until it has been tested.
 
-## What AppPad 1.1.3 does
+## Native resizing on iPadOS 27
 
-| Process | Hook | Effect |
+What Apple says:
+
+- An iPhone-only app on iPad is fully resizable like an iPad app, but still runs with the phone interface idiom
+  ([WWDC26, session 278](https://developer.apple.com/videos/play/wwdc2026/278/)).
+- For apps built with the iOS 27 SDK or later, `UIRequiresFullScreen` no longer opts out of resizing; the scene is
+  resized in discrete steps instead
+  ([TN3192](https://developer.apple.com/documentation/technotes/tn3192-migrating-your-app-from-the-deprecated-uirequiresfullscreen-key)).
+- From April 2027, iOS and iPadOS apps uploaded to App Store Connect must be built with the iOS 27 SDK or later
+  ([Apple Developer News](https://developer.apple.com/news/?id=k1mtkt1k)). This concerns new uploads only.
+
+What is not confirmed:
+
+- That apps built with an older SDK stay at a fixed size. Secondary sources say so; no Apple statement was found.
+- Which SDK the current ZEPETO was built with, and whether its layout adapts to a large window.
+
+**To check on the iPad:** update ZEPETO, turn on Windowed Apps in Settings > Multitasking & Gestures, then drag the
+bottom-right corner of its window. If it fills the screen correctly, no tweak is needed.
+
+## What AppPad 1.1.3 hooks
+
+Compared with public header dumps of iOS 14 and iOS 17. No iPadOS 27 headers were found, so all of this must be checked
+again on the device.
+
+| Hook in AppPad | In the iOS 14 and 17 headers | For a port |
 |---|---|---|
-| SpringBoard | `SBApplicationInfo disableClassicMode` returns YES | no iPhone compatibility mode |
-| SpringBoard | `SBApplicationInfo wantsFullScreen` returns NO | allows Split View and Slide Over |
-| SpringBoard | `_supportsApplicationType:` on `SBApplicationInfo` and `SBApplication` | iPad type is answered as iPhone type |
-| SpringBoard | `SBApplication _defaultClassicMode` returns 0 | no classic mode |
-| The app | `UIApplication _shouldBigify` returns YES | private UIKit scaling decision |
+| `SBApplication _defaultClassicMode` returns 0 | present | essential: no iPhone compatibility mode |
+| `SBApplication _supportsApplicationType:` | present | useful: iPad type is answered as iPhone type |
+| `SBApplicationInfo disableClassicMode` returns YES | the method is named `disablesClassicMode` | correct the name |
+| `SBApplicationInfo _supportsApplicationType:` | not found | leave out |
+| `SBApplicationInfo wantsFullScreen` returns NO | present | not needed: it concerns Split View and Slide Over |
+| `-[UIApplication _shouldBigify]` returns YES | a class method, `+_shouldBigify` | probably has no effect; leave out |
 
-## Blockers
+An earlier version of this page called `_shouldBigify` the main blocker. That was wrong: a port can probably stay in
+SpringBoard, without entering ZEPETO.
 
-1. **Packaging.** AppPad is a compiled Theos tweak that needs MobileSubstrate, PreferenceLoader and AltList. jinsb
-   sources carry JavaScript, so it has to be rewritten.
-2. **Timing.** jinsb enters an app that is already running, and waits four seconds after starting one itself.
-   `_shouldBigify` is probably consulted during launch, so a hook may come too late. It also ends with the app.
-3. **Unknown selectors.** Nobody has confirmed here that these private methods still exist on iPadOS 27.
-4. **Threads.** A jinsb `hook` runs only for main-thread calls. `always` covers every thread but cannot pick out one
-   app, so it would change every app.
-5. **ZEPETO itself.** Its interface may stay phone-shaped or be misplaced in a larger window. Its `UIDeviceFamily`, and any
-   tamper checks, have not been inspected. Account action by ZEPETO is a possible risk.
+## AppPad and jinsb
 
-## Requirements
+| | AppPad | jinsb |
+|---|---|---|
+| Format | compiled Theos tweak | JavaScript |
+| Needs | MobileSubstrate, PreferenceLoader, AltList | jinsb, installed directly with its arm64e build kept |
+| Starts | with SpringBoard and each app | later, in a process that is already running |
+| Lasts | across resprings | until the next respring |
+| Threads | all | `hook`: main thread only. `always`: all, but for every app at once |
 
-- iPadOS 27.0 to 27.2.1, and jinsb installed directly with its arm64e build kept (not through LiveContainer).
-- A test iPad: jinsb's own source notes kernel panics while entering apps.
-- AppPad's MIT notice in any port.
+## Remaining limits
 
-## Try first
+- **Private methods** may have changed in iPadOS 27.
+- **Cached state.** SpringBoard stores a current classic mode for each app. Hooks installed later may not affect it until
+  ZEPETO is closed and started again, if at all.
+- **Threads.** A call off the main thread gets the original answer, so results may be inconsistent.
+- **Layout.** ZEPETO may stay phone-shaped, stretched or badly placed.
 
-iPadOS 27 is reported to let iPhone-only apps be resized once their developer updates them for iOS 27. Check whether the
-current ZEPETO already does this; if so, no tweak is needed.
+## Risks
+
+Levels are estimates, not measurements.
+
+| Risk | Level | Precaution |
+|---|---|---|
+| SpringBoard crash | medium | few hooks, limited to ZEPETO's bundle id |
+| Repeated crashes | low to medium | keep "Keep the tweaks running" off while testing |
+| Kernel panic | low, but serious | do not enter ZEPETO: jinsb's source records three panics while entering apps |
+| ZEPETO unstable, or touches misplaced | medium | switch the tweak off and respring |
+| Action on the ZEPETO account | unknown | read its terms of use; they were not reviewed here |
+
+## Rules for any port
+
+- ZEPETO is not modified and its protections are not bypassed. If it refuses to run with jinsb active, the work stops.
+- It carries AppPad's MIT notice, "Copyright (c) 2020 - 2026 PoomSmart", and says that it is an unofficial adaptation.
+- It is tested from a private source, and enters YAM Source only through `source/verified.json`.
 
 ## Test plan
 
-1. On the iPad, read `UIDeviceFamily` from ZEPETO's Info.plist.
-2. In jinsb, confirm the SpringBoard classes and selectors with `cls("SBApplicationInfo")._shortMethodDescription()`.
-3. Port only the SpringBoard hooks, limited to ZEPETO's bundle id. Respring, then start ZEPETO fresh.
-4. Check launch, rotation, touch positions, camera, keyboard, and that other apps are unchanged.
-5. Consider the `_shouldBigify` half only if step 3 is not enough.
+1. Do the native check above. Stop here if it works.
+2. With a read-only script, check that the classes and methods exist on iPadOS 27.
+3. Only then, try the SpringBoard hooks for ZEPETO alone. Close ZEPETO and start it again.
+4. Check launch, rotation, touch positions, camera and keyboard, and that other apps are unchanged.
+5. Switch the tweak off, respring, and check that everything is back to normal.
