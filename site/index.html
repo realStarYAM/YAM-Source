@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B0B0B">
+<title>YAM Source</title>
+<link rel="icon" href="icon.png">
+<style>
+body{margin:0;background:#0B0B0B;color:#F5F5F5;font:17px/1.5 system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:3rem 1.25rem}
+img{border-radius:22%}h1,h2,a{color:#FF7A00}
+code{display:block;padding:1rem;border:1px solid #FF7A00;border-radius:.5rem;overflow-wrap:anywhere}
+</style>
+<main>
+<img src="icon.png" width="96" height="96" alt="">
+<h1>YAM Source</h1>
+<p>A source of verified tweaks for jinsb. Add this address in the app's Sources tab:</p>
+<code id="url">https://realstaryam.github.io/YAM-Source</code>
+<p>This is not a Cydia or Sileo repository.</p>
+<h2>Tweaks</h2>
+<ul id="list"><li>Loading…</li></ul>
+</main>
+<script>
+const list = document.getElementById("list");
+const show = lines => list.replaceChildren(...lines.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+fetch("repo.json").then(r => { if (!r.ok) throw r.status; return r.json(); })
+  .then(r => show(r.packages.length ? r.packages.map(p => `${p.name} ${p.version}: ${p.description || ""}`) : ["No verified tweaks yet."]))
+  .catch(() => show(["The list could not be loaded."]));
+</script>
+</html>
